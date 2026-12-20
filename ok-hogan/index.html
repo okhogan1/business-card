@@ -61,17 +61,13 @@ footer{text-align:center;font-size:13px;opacity:.75;margin-top:32px}
 <footer>Star Team Real Estate · Crystal Coast &amp; Wilmington Beaches<br><a href="https://starteamrealestate.com/">StarTeamRealEstate.com</a></footer>
 </main>
 
+<script src="../links.js"></script>
 <script>
 {
 const S='https://starteamrealestate.com/';
-const G=[
- ['Luxury & waterfront homes',[['All Coastal NC Luxury Homes','coastal-nc-luxury-homes-for-sale/'],['Crystal Coast Luxury Homes','crystal-coast-luxury-homes-for-sale/'],['Wilmington Luxury & Oceanfront Homes','wilmington-luxury-homes-for-sale/'],['Crystal Coast Homes for Sale','crystal-coast-residential-homes-for-sale/'],['VIP Home Search','vip-home-search/']]],
- ['Selling',[["What's My Home Worth?",'whats-my-home-worth/'],['Luxury Home Marketing','luxury-home-marketing-crystal-coast/'],['Comprehensive Selling Strategy','sell-your-coastal-north-carolina-home/']]],
- ['Explore the coast',[['Crystal Coast Communities','crystal-coast-communities/'],['Wilmington Beach Communities','wilmington-communities/'],['Live Beach Cams','coastal-nc-live-beach-cams/'],['Blog & Market Insights','blog/']]],
- ['Meet the team',[['Meet the Team','about-us/'],['Client Testimonials','testimonials/'],['Contact Us','contact/']]]
-];
 const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
-document.getElementById('groups').innerHTML=G.map(([h,l])=>`<h2>${esc(h)}</h2><div class="list">${l.map(([t,u])=>`<a class="btn plain" href="${S+u}">${esc(t)}</a>`).join('')}</div>`).join('');
+const L=(typeof STAR_TEAM_LINKS!=='undefined')?STAR_TEAM_LINKS:[];
+document.getElementById('groups').innerHTML=L.map(([h,l])=>`<h2>${esc(h)}</h2><div class="list">${l.map(([t,u])=>`<a class="btn plain" href="${/^https?:/.test(u)?u:S+u}">${esc(t)}</a>`).join('')}</div>`).join('');
 }
 </script>
 </body>
