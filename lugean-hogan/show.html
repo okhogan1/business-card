@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lugean Hogan - Business Card</title>
+<meta name="claude:search" content="A full-screen digital business card to show on a phone: logo, photo, name, title and a large scan code that opens the agent's card page.">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<meta name="theme-color" content="#faf6f0">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&family=Inter:wght@400;600&display=swap">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:#faf6f0;color:#1a2942;font:16px/1.3 Inter,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;min-height:100dvh;padding:max(12px,env(safe-area-inset-top)) 16px max(12px,env(safe-area-inset-bottom));text-align:center}
+.logo{height:9dvh;max-height:90px}
+.photo{width:24dvh;height:24dvh;max-width:62vw;max-height:62vw;border-radius:50%;border:5px solid #c89668;object-fit:cover}
+h1{font:700 clamp(30px,5.2dvh,48px)/1.05 Lora,Georgia,serif}
+.t{color:#c89668;font-weight:600;letter-spacing:.05em;font-size:clamp(14px,2.2dvh,20px);margin-top:.3em}
+.c{font:600 clamp(15px,2.3dvh,20px) Lora,Georgia,serif;margin-top:.2em}
+.qr{width:34dvh;max-width:82vw;aspect-ratio:1;image-rendering:pixelated;background:#fff;border-radius:10px}
+.s{font-size:clamp(14px,2.1dvh,18px)}
+a.b{display:block;width:min(92vw,460px);padding:14px;border-radius:14px;background:#1a2942;color:#fff;border:2px solid #c89668;text-decoration:none;font-weight:600;font-size:17px}
+</style>
+</head>
+<body>
+<img class="logo" src="logo.png" alt="The Star Team">
+<img class="photo" src="lugean-hogan.jpg" alt="Lugean Hogan">
+<div><h1>Lugean Hogan</h1><p class="t">TEAM LEADER | REALTOR®</p><p class="c">Star Team Real Estate</p></div>
+<div><img class="qr" src="qr.png" alt="Scan code for Lugean Hogan's card page"><p class="s">Scan to connect with me</p></div>
+<a class="b" href="./">Open my page to share</a>
+</body>
+</html>
