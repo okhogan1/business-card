@@ -7,11 +7,14 @@
  * Deploy > New deployment > Web app > Execute as: Me > Who has access: Anyone.
  */
 
-// Card folder name -> the agent's email in Follow Up Boss.
+// Card folder name -> the agent's email and full name in Follow Up Boss.
 // Add one line per agent. Enforced here, so a form can only assign to agents on this list.
 var AGENTS = {
-  'ok-hogan':     'ok@starteamrealestate.com',
-  'lugean-hogan': 'lugean@starteamrealestate.com'
+  'ok-hogan':          {email: 'ok@starteamrealestate.com',      name: 'O.K. Hogan'},
+  'lugean-hogan':      {email: 'lugean@starteamrealestate.com',  name: 'Lugean Hogan'},
+  'michael-house':     {email: 'michael@starteamrealestate.com', name: 'Michael House'},
+  'christi-stallings': {email: 'christi@starteamrealestate.com', name: 'Christi Stallings'},
+  'zach-davenport':    {email: 'zach@starteamrealestate.com',    name: 'Zach Davenport'}
 };
 
 var TAG = 'Digital-Business-Card';
@@ -20,8 +23,8 @@ var SOURCE = 'Digital Business Card';
 function doPost(e) {
   try {
     var d = JSON.parse(e.postData.contents);
-    var agentEmail = AGENTS[d.agent];
-    if (!agentEmail) return out_({ok: false, error: 'Unknown agent'});
+    var agent = AGENTS[d.agent];
+    if (!agent) return out_({ok: false, error: 'Unknown agent'});
     var name = String(d.name || '').trim();
     var phone = String(d.phone || '').trim();
     var email = String(d.email || '').trim();
@@ -35,8 +38,8 @@ function doPost(e) {
     };
     if (phone) person.phones = [{value: phone, type: 'mobile'}];
     if (email) person.emails = [{value: email}];
-    var userId = userIdFor_(agentEmail);
-    if (userId) person.assignedUserId = userId;
+    var userId = userIdFor_(agent.email, agent.name);
+    if (userId) person.assignedUserId = userId; else person.assignedTo = agent.name;
 
     var note = String(d.note || '').trim();
     var body = {
@@ -58,8 +61,8 @@ function doPost(e) {
 
 function doGet() { return out_({ok: true, service: 'Star Team business card'}); }
 
-// Finds the agent's Follow Up Boss user ID by email (cached for 6 hours).
-function userIdFor_(email) {
+// Finds the agent's Follow Up Boss user ID by email, or by full name if the email differs (cached for 6 hours).
+function userIdFor_(email, name) {
   var cache = CacheService.getScriptCache();
   var key = 'uid_' + email.toLowerCase();
   var hit = cache.get(key);
@@ -67,12 +70,14 @@ function userIdFor_(email) {
   var r = fub_('get', '/v1/users?limit=100');
   var users = (JSON.parse(r.text).users) || [];
   for (var i = 0; i < users.length; i++) {
-    if (String(users[i].email || '').toLowerCase() === email.toLowerCase()) {
+    var u = users[i];
+    if (String(u.email || '').toLowerCase() === email.toLowerCase() ||
+        String(u.name || ((u.firstName || '') + ' ' + (u.lastName || ''))).trim().toLowerCase() === String(name || '').toLowerCase()) {
       cache.put(key, String(users[i].id), 21600);
       return users[i].id;
     }
   }
-  console.error('No Follow Up Boss user with email ' + email);
+  console.error('No Follow Up Boss user with email ' + email + ' or name ' + name);
   return null;
 }
 

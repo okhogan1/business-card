@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Share Your Info With Michael House</title>
+<meta name="claude:search" content="A short contact form on a real estate agent's digital business card: name, mobile phone, email and an optional note, sent to the agent. After sending, buttons to save the agent's contact or see homes and guides.">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&family=Inter:wght@400;600&display=swap">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#faf6f0;color:#1a2942;font:16px/1.5 Inter,system-ui,sans-serif}
+main{max-width:480px;margin:0 auto;padding:24px 18px 40px;text-align:center}
+.logo{width:120px}
+h1{font:700 30px/1.1 Lora,Georgia,serif;margin:16px 0 6px}
+p.sub{margin:0 0 20px}
+form{text-align:left;display:grid;gap:14px}
+label{font-weight:600;font-size:15px;display:grid;gap:6px}
+input,textarea{font:16px Inter,sans-serif;padding:13px;border:1px solid #d9cdbb;border-radius:12px;background:#fff;color:#1a2942;width:100%}
+textarea{min-height:80px}
+.c{font-size:13px;color:#5b6475;line-height:1.4}
+button,.btn{display:block;width:100%;min-height:56px;padding:14px;border-radius:14px;border:2px solid #c89668;background:#1a2942;color:#fff;font:600 17px Inter,sans-serif;text-decoration:none;text-align:center;cursor:pointer}
+.gold{background:#c89668;color:#1a2942}
+#err{color:#a3301f;font-weight:600;min-height:1em}
+#done{display:none}
+#done .btn{margin-top:12px}
+</style>
+</head>
+<body>
+<main>
+<a href="./"><img class="logo" src="logo.png" alt="The Star Team"></a>
+<section id="ask">
+<h1>Share Your Info With Michael</h1>
+<p class="sub">So Michael can stay in touch with you.</p>
+<form id="f">
+<label>Name<input id="name" name="name" autocomplete="name" required></label>
+<label>Mobile phone<input id="phone" name="phone" type="tel" autocomplete="tel" required></label>
+<label>Email<input id="email" name="email" type="email" autocomplete="email" required></label>
+<label>Note (optional)<textarea id="note" name="note"></textarea></label>
+<p class="c">By sending, you agree that Star Team Real Estate may contact you by call, email and text. Reply STOP to opt out. Message and data rates may apply.</p>
+<p id="err"></p>
+<button id="go" type="submit">Send to Michael House</button>
+</form>
+</section>
+<section id="done">
+<h1>Thank you!</h1>
+<p class="sub">Your information is on its way to Michael.</p>
+<a class="btn gold" href="michael-house.vcf">Save My Contact</a>
+<a class="btn" href="./">See Our Homes &amp; Guides</a>
+</section>
+</main>
+<script>
+{
+const URL_='https://script.google.com/macros/s/AKfycbzpX8tvTLUwufix6_ZbPNHmbLvTwk1sEPgv1PO27Mp-JKoWZzZLzS0QNVbIYey2h_yphQ/exec', AGENT='michael-house';
+const f=document.getElementById('f'), go=document.getElementById('go'), err=document.getElementById('err');
+f.addEventListener('submit', async e=>{
+  e.preventDefault(); err.textContent=''; go.disabled=true; go.textContent='Sending...';
+  const v=id=>document.getElementById(id).value.trim();
+  try{
+    const r=await fetch(URL_,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({agent:AGENT,name:v('name'),phone:v('phone'),email:v('email'),note:v('note')})});
+    const j=await r.json();
+    if(!j.ok) throw new Error(j.error||'Not sent');
+    document.getElementById('ask').style.display='none';
+    document.getElementById('done').style.display='block';
+    f.reset();
+  }catch(x){
+    err.textContent='Sorry, that did not go through. Please try again.';
+  }finally{go.disabled=false; go.textContent='Send to Michael House';}
+});
+}
+</script>
+</body>
+</html>
