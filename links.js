@@ -26,12 +26,3 @@ var STAR_TEAM_LINKS = [
     ['Contact Us', 'contact/']
   ]]
 ];
-
-// Website links open straight to the page content (same as tapping
-// "Skip to main content" on the website). Remove the line below to undo.
-var STAR_TEAM_JUMP = '#page-container';
-document.addEventListener('DOMContentLoaded', function () {
-  document.querySelectorAll('a[href^="https://starteamrealestate.com/"]').forEach(function (a) {
-    if (STAR_TEAM_JUMP && a.href.indexOf('#') < 0) a.href = a.href + STAR_TEAM_JUMP;
-  });
-});
