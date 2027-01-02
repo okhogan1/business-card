@@ -39,3 +39,9 @@ test('first and last name on separate lines, beside a brokerage name', () => {
   const r = parseCardText(['Sam, the REALTOR', 'SAMPLE', 'ASSOCIATE BROKER', 'Keller Williams Example', '252.555.0102', 'sample@samtherealtor.example.com']);
   assert.equal(r.name, 'Sam Sample'); assert.equal(r.company, 'Keller Williams Example');
 });
+test('letters after a name, above a brokerage in large capitals', () => {
+  const r = parseCardText([{ text: 'JB Sample, CCIM', height: 40 }, { text: 'KELLER WILLIAMS', height: 70 }, { text: '252.555.0102', height: 30 }, { text: 'office@example.com', height: 30 }]);
+  assert.equal(r.name, 'JB Sample');
+  assert.equal(parseCardText(['JB Sample, ccim', 'KELLER WILLIAMS', '252.555.0102']).name, 'JB Sample');
+  assert.equal(parseCardText(['Morehead City, NC', '252.555.0102']).name, '');
+});
