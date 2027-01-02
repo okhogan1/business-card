@@ -281,14 +281,15 @@ root.CardScan = api;
 const form = document.getElementById('f');
 if (!form) return;
 const el = (tag, props) => Object.assign(document.createElement(tag), props);
-const css = el('style', { textContent: '.scan{margin:0 0 20px}.scan p{margin:10px 0 0;font-size:15px}.scan .hint{font-size:13px;color:#5b6475}.scan .btn{margin-top:10px}.scan [hidden]{display:none}.read{border-color:#c89668!important;background:#fff8ee!important}' });
+const css = el('style', { textContent: '.scan{margin:0 0 20px}.scan p{margin:10px 0 0;font-size:15px}.scan .hint{font-size:13px;color:#5b6475}.scan .btn,.scan .type{margin-top:10px}.scan [hidden]{display:none}.read{border-color:#c89668!important;background:#fff8ee!important}' });
 const box = el('div', { className: 'scan' });
 const pick = el('input', { type: 'file', accept: 'image/*', hidden: true }); pick.setAttribute('capture', 'environment');
-const go = el('button', { type: 'button', className: 'gold', textContent: 'Take a Picture of a Business Card' });
-const msg = el('p', { className: 'hint', textContent: 'We’ll fill in the form from the card, including a QR code if it has one. Or type it in below.' });
+const go = el('button', { type: 'button', className: 'gold', textContent: 'Have a Card? Take a Picture' });
+const type = el('button', { type: 'button', className: 'type', textContent: 'No Card? Enter Your Info' });
+const msg = el('p', { className: 'hint', textContent: 'A picture of your business card or its QR code fills in the form for you.' });
 msg.setAttribute('aria-live', 'polite');
 const link = el('a', { className: 'btn', target: '_blank', rel: 'noopener noreferrer', textContent: 'Open the Page From Their QR Code', hidden: true });
-box.append(pick, go, msg, link); document.head.append(css); form.before(box);
+box.append(pick, go, type, msg, link); document.head.append(css); form.before(box);
 
 const FIELDS = ['name', 'phone', 'email'], field = id => document.getElementById(id);
 let mine = {}, myNote = '';
@@ -299,6 +300,12 @@ function clearMine() {
   mine = {}; myNote = ''; link.hidden = true; link.removeAttribute('href');
 }
 FIELDS.forEach(id => field(id).addEventListener('input', () => field(id).classList.remove('read')));
+// No card: go straight to the first empty line. On their own phone, tapping it can offer their saved details.
+type.addEventListener('click', () => {
+  const next = FIELDS.map(field).find(f => !f.value.trim()) || field('name');
+  msg.textContent = 'Just three quick lines. If your phone offers your saved info, tap it to fill them in.';
+  next.focus({ preventScroll: true }); msg.scrollIntoView({ block: 'start' });
+});
 go.addEventListener('click', () => {
   readyQR().catch(() => {}); readyOCR().catch(() => {}); // get ready while the camera is open
   pick.value = ''; pick.click();
@@ -306,7 +313,7 @@ go.addEventListener('click', () => {
 pick.addEventListener('change', async () => {
   const file = pick.files[0]; if (!file) return;
   const send = document.getElementById('go');
-  clearMine(); go.disabled = send.disabled = true; go.textContent = 'Reading the card...';
+  clearMine(); type.hidden = true; go.disabled = send.disabled = true; go.textContent = 'Reading the card...';
   msg.textContent = 'This can take a few seconds.';
   try {
     const r = await readCard(file);
@@ -322,7 +329,7 @@ pick.addEventListener('change', async () => {
   } catch (e) {
     console.error(e);
     msg.textContent = 'We couldn’t read the card on this phone. Please type it in below.';
-  } finally { go.disabled = send.disabled = false; go.textContent = 'Take Another Picture'; }
+  } finally { go.disabled = send.disabled = false; go.textContent = 'Take Another Picture'; type.hidden = FIELDS.every(id => field(id).value.trim()); }
 });
 form.addEventListener('reset', () => { mine = {}; myNote = ''; });
 })(typeof window !== 'undefined' ? window : globalThis);
