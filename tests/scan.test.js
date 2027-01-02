@@ -35,3 +35,7 @@ test('mends stray spaces and a lost double letter in an email', () =>
 test('mends a split ending', () => {
   for (const t of ['jane@shop.example .com', 'jane@shop.example com', 'jane@shop.example,com']) assert.equal(parseCardText([t]).email, 'jane@shop.example.com');
 });
+test('first and last name on separate lines, beside a brokerage name', () => {
+  const r = parseCardText(['Sam, the REALTOR', 'SAMPLE', 'ASSOCIATE BROKER', 'Keller Williams Example', '252.555.0102', 'sample@samtherealtor.example.com']);
+  assert.equal(r.name, 'Sam Sample'); assert.equal(r.company, 'Keller Williams Example');
+});
