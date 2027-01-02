@@ -8,6 +8,7 @@
 /* ---------- Turning text into contact details (no browser needed; tested in tests/) ---------- */
 
 const COMPANY = /\b(inc|llc|llp|pllc|ltd|corp|co|company|group|realty|real estate|properties|property|bank|mortgage|insurance|agency|associates|partners|services|solutions|studio|construction|builders?|homes?|team|law|firm|church|school|university|college|hospital|clinic|dental|restaurant|cafe|marine|plumbing|electric|roofing|landscaping|design|marketing|consulting|technologies|systems|industries|international|brokers?|brokerage|title|inspections?|contracting|contractors|rentals|management|county|city of|department)\b/i;
+const BRAND = /\b(keller ?williams|sotheby'?s|coldwell banker|re\/?max|century 21|berkshire hathaway|compass|exp realty|better homes|weichert|engel|corcoran|redfin)\b/i;
 const JOB = /\b(realtor|agent|broker|manager|director|president|owner|founder|ceo|cfo|coo|cto|vp|vice|officer|sales|consultant|advisor|adviser|attorney|lawyer|engineer|designer|developer|architect|accountant|cpa|specialist|representative|associate|assistant|coordinator|supervisor|inspector|contractor|technician|nurse|doctor|therapist|photographer|stylist|chef|pastor|teacher|professor|analyst|leader|executive|originator|lender|administrator|partner|nmls|licensed|license|at law)\b/i;
 const STREET = /\b(street|st|avenue|ave|road|rd|drive|dr|lane|ln|blvd|boulevard|suite|ste|highway|hwy|court|ct|circle|way|parkway|pkwy|po box|p\.o\. box|floor|unit)\b\.?/i;
 const SLOGAN = /\b(your|our|the|we|you|with|for|and|scan|visit|follow|call|connect|www|since|serving|trusted|to|of|in|is)\b/i;
@@ -80,7 +81,7 @@ function findName(lines, email) {
     const plain = words.map(w => w.toLowerCase().replace(/[^a-z]/g, ''));
     const first = plain[0], last = plain[plain.length - 1];
     let s = 3 * (l.height || 1) / tallest - i * 0.05 + ((l.confidence == null ? 80 : l.confidence) - 80) / 40;
-    if (COMPANY.test(name)) s -= 4;
+    if (COMPANY.test(name) || BRAND.test(name)) s -= 4;
     if (JOB.test(name)) s -= 4;
     if (STREET.test(name)) s -= 2;
     if (SLOGAN.test(name)) s -= 3;
@@ -89,6 +90,15 @@ function findName(lines, email) {
     if (domain && plain.join('').length > 5 && domain.includes(plain.join(''))) s -= 1.5;
     if (!best || s > best.s) best = { s, name };
   });
+  // First and last name on separate lines ("Nic, the REALTOR" over "DIXON"), when the email backs it up.
+  for (let i = 1; user && i < lines.length; i++) {
+    const last = cleanName(lines[i].text), first = cleanName(lines[i - 1].text.split(/[,\s]/)[0] || '');
+    if (!/^[A-Z][A-Za-zÀ-ÿ'’-]{2,}$/.test(last) || !/^[A-Z][A-Za-zÀ-ÿ'’-]+$/.test(first)) continue;
+    if (COMPANY.test(last + ' ' + first) || JOB.test(last + ' ' + first) || SLOGAN.test(first)) continue;
+    const low = w => w.toLowerCase().replace(/[^a-z]/g, '');
+    const s = 3 * (lines[i].height || 1) / tallest + (user.includes(low(last)) ? 4 : 0) + ((user + domain).includes(low(first)) ? 2 : 0) - 1;
+    if (s > 4 && (!best || s > best.s)) best = { s, name: first + ' ' + last };
+  }
   return best && best.s > 0 ? best.name : '';
 }
 
@@ -106,7 +116,7 @@ function parseCardText(lines) {
   const name = findName(lines, read), email = mendEmail(read, name);
   let company = '';
   lines.forEach(l => {
-    if (!company && COMPANY.test(l.text) && !JOB.test(l.text) && !/[@\d]|www|\.com/i.test(l.text) &&
+    if (!company && (COMPANY.test(l.text) || BRAND.test(l.text)) && !JOB.test(l.text) && !/[@\d]|www|\.com/i.test(l.text) &&
         (l.confidence == null || l.confidence > 85) && /^[A-Z0-9]/.test(l.text) && cleanName(l.text) !== name) company = l.text.replace(/[^\w&.,'’ -]/g, '').trim();
   });
   return { name, phone: findPhone(lines.map(l => l.text)), email, company };
@@ -224,10 +234,12 @@ function flatten(src) {
   x.putImageData(im, 0, 0); return c;
 }
 
-async function readQR(file) {
+// Takes the picture as shown, not the raw file, so "which way is up" matches what the reader sees.
+async function readQR(canvas) {
+  const picture = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
   await readyQR();
-  const r = await root.ZXingWASM.readBarcodes(file, { formats: ['QRCode'], tryHarder: true, maxNumberOfSymbols: 4 });
-  return r.filter(q => q.isValid && q.text).map(q => q.text);
+  const r = await root.ZXingWASM.readBarcodes(picture, { formats: ['QRCode'], tryHarder: true, maxNumberOfSymbols: 4 });
+  return r.filter(q => q.isValid && q.text).map(q => ({ text: q.text, turn: (360 - Math.round((q.orientation || 0) / 90) * 90) % 360 }));
 }
 async function ocr(canvas) {
   const w = await readyOCR();
@@ -247,11 +259,12 @@ const strength = r => (r.phone ? 3 : 0) + (r.email ? 3 : 0) + (r.name ? 2 : 0);
 async function readCard(file) {
   const got = { name: '', phone: '', email: '', company: '', url: '' };
   const fill = r => Object.keys(got).forEach(k => { if (!got[k] && r[k]) got[k] = r[k]; });
-  let worked = false, failure;
-  try { (await readQR(file)).forEach(t => fill(parseQR(t))); worked = true; } catch (e) { failure = e; }
+  let worked = false, failure, turn = null;
+  const full = await toCanvas(file, 4000);
+  try { (await readQR(full)).forEach(q => { fill(parseQR(q.text)); turn = q.turn; }); worked = true; } catch (e) { failure = e; }
   if (got.name && got.phone && got.email) return got;
   try {
-    const full = await toCanvas(file, 4000), photo = shrink(full, 2000);
+    const photo = shrink(full, 2000);
     let best = null;
     const attempt = async (deg, even) => {
       const turned = deg ? rotate(photo, deg) : photo, lines = await ocr(even ? flatten(turned) : turned), r = parseCardText(lines);
@@ -259,15 +272,17 @@ async function readCard(file) {
       return strength(best.r) >= 6;
     };
     // Find which way up the card is, first as photographed, then with the light evened out.
-    for (const [deg, even] of [[0, 0], [90, 0], [270, 0], [0, 1], [90, 1], [270, 1], [180, 0], [180, 1]]) if (await attempt(deg, even)) break;
+    // A QR code already shows which way is up, which saves most of the tries.
+    const tries = turn === null ? [[0, 0], [90, 0], [270, 0], [0, 1], [90, 1], [270, 1], [180, 0], [180, 1]] : [[turn, 0], [turn, 1]];
+    for (const [deg, even] of tries) if (await attempt(deg, even)) break;
     // Then look closer at just the printed part, at full sharpness.
     if (strength(best.r)) {
       const near = closeUp(best.deg ? rotate(full, best.deg) : full, best.lines, full.width / photo.width);
       const r = parseCardText(await ocr(best.even ? flatten(near) : near));
       if (strength(r) >= strength(best.r)) best.r = { ...r, company: r.company || best.r.company };
     }
-    // A name with no phone, email or web address is usually just a logo.
-    if (!best.r.phone && !best.r.email && !got.url) best.r.name = '';
+    // A name with no phone or email beside it is usually just a logo or a slogan.
+    if (!best.r.phone && !best.r.email) best.r.name = '';
     fill(best.r); worked = true;
   } catch (e) { failure = failure || e; }
   if (!worked || (failure && !strength(got) && !got.url)) throw failure;
@@ -281,18 +296,19 @@ root.CardScan = api;
 const form = document.getElementById('f');
 if (!form) return;
 const el = (tag, props) => Object.assign(document.createElement(tag), props);
-const css = el('style', { textContent: '.scan{margin:0 0 20px}.scan p{margin:10px 0 0;font-size:15px}.scan .hint{font-size:13px;color:#5b6475}.scan .btn,.scan .type{margin-top:10px}.scan [hidden]{display:none}.read{border-color:#c89668!important;background:#fff8ee!important}' });
+const css = el('style', { textContent: '.scan{margin:0 0 20px}.scan p{margin:10px 0 0;font-size:15px}.scan .hint{font-size:13px;color:#5b6475}.scan .btn,.scan .type{margin-top:10px}.scan .over{width:auto;min-height:44px;margin:8px auto 0;padding:8px 16px;border:0;background:none;color:inherit;text-decoration:underline;font-size:15px}.scan [hidden]{display:none}.read{border-color:#c89668!important;background:#fff8ee!important}' });
 const box = el('div', { className: 'scan' });
 const pick = el('input', { type: 'file', accept: 'image/*', hidden: true }); pick.setAttribute('capture', 'environment');
 const go = el('button', { type: 'button', className: 'gold', textContent: 'Have a Card? Take a Picture' });
 const type = el('button', { type: 'button', className: 'type', textContent: 'No Card? Enter Your Info' });
+const over = el('button', { type: 'button', className: 'over', textContent: 'Start Over', hidden: true });
 const msg = el('p', { className: 'hint', textContent: 'A picture of your business card or its QR code fills in the form for you.' });
 msg.setAttribute('aria-live', 'polite');
 const link = el('a', { className: 'btn', target: '_blank', rel: 'noopener noreferrer', textContent: 'Open the Page From Their QR Code', hidden: true });
-box.append(pick, go, type, msg, link); document.head.append(css); form.before(box);
+box.append(pick, go, type, msg, link, over); document.head.append(css); form.before(box);
 
 const FIELDS = ['name', 'phone', 'email'], field = id => document.getElementById(id);
-let mine = {}, myNote = '';
+let mine = {}, myNote = '', sides = [];
 // Take back what an earlier photo filled in, so two people's details never mix. Typed text stays.
 function clearMine() {
   FIELDS.forEach(id => { if (mine[id] && field(id).value === mine[id]) field(id).value = ''; field(id).classList.remove('read'); });
@@ -301,6 +317,16 @@ function clearMine() {
 }
 FIELDS.forEach(id => field(id).addEventListener('input', () => field(id).classList.remove('read')));
 // No card: go straight to the first empty line. On their own phone, tapping it can offer their saved details.
+over.addEventListener('click', () => {
+  clearMine(); sides = []; over.hidden = true; type.hidden = false;
+  go.textContent = 'Have a Card? Take a Picture'; msg.textContent = 'A picture of your business card or its QR code fills in the form for you.';
+});
+// Puts together what was read from each side of one card. The side with more contact details decides the name.
+function combine(list) {
+  const r = { name: '', phone: '', email: '', company: '', url: '' };
+  [...list].sort((a, b) => strength(b) - strength(a)).forEach(q => Object.keys(r).forEach(k => { if (!r[k]) r[k] = q[k]; }));
+  return r;
+}
 type.addEventListener('click', () => {
   const next = FIELDS.map(field).find(f => !f.value.trim()) || field('name');
   msg.textContent = 'Just three quick lines. If your phone offers your saved info, tap it to fill them in.';
@@ -313,23 +339,25 @@ go.addEventListener('click', () => {
 pick.addEventListener('change', async () => {
   const file = pick.files[0]; if (!file) return;
   const send = document.getElementById('go');
-  clearMine(); type.hidden = true; go.disabled = send.disabled = true; go.textContent = 'Reading the card...';
+  type.hidden = over.hidden = true; go.disabled = send.disabled = true; go.textContent = 'Reading the card...';
   msg.textContent = 'This can take a few seconds.';
   try {
-    const r = await readCard(file);
+    const side = await readCard(file);
+    if (strength(side) || side.url) sides.push(side);
+    const r = combine(sides); clearMine();
     FIELDS.forEach(id => { if (r[id] && !field(id).value.trim()) { field(id).value = mine[id] = r[id]; field(id).classList.add('read'); } });
     const extra = [r.company, r.url].filter(Boolean).join(', ');
     if (extra) { myNote = 'From their card: ' + extra; field('note').value = [field('note').value.trim(), myNote].filter(Boolean).join('\n'); }
     if (r.url) { link.href = r.url; link.hidden = false; }
     const missing = FIELDS.filter(id => !field(id).value.trim());
     if (!missing.length) msg.textContent = 'Got it. Please check every line, especially the phone number, then press Send.';
-    else if (missing.length < 3) msg.textContent = 'Got part of it. Please check what’s filled in and add the ' + missing.join(' and ') + '.';
-    else if (r.url) msg.textContent = 'The QR code opens a web page, so we couldn’t fill in the form from it. Open the page to see their details, or type them below.';
+    else if (missing.length < 3) msg.textContent = 'Got part of it. Please check what’s filled in and add the ' + missing.join(' and ') + '. If it’s on the other side, take a picture of that too.';
+    else if (r.url) msg.textContent = 'Got the QR code. It opens a website and doesn’t hold a name, phone or email. Now take a picture of the side with the phone and email, or type them below.';
     else msg.textContent = 'We couldn’t read that one. Try again in good light with the card filling the picture, or type it in below.';
   } catch (e) {
     console.error(e);
     msg.textContent = 'We couldn’t read the card on this phone. Please type it in below.';
-  } finally { go.disabled = send.disabled = false; go.textContent = 'Take Another Picture'; type.hidden = FIELDS.every(id => field(id).value.trim()); }
+  } finally { go.disabled = send.disabled = false; go.textContent = sides.length ? 'Add the Other Side of the Card' : 'Try Another Picture'; over.hidden = !sides.length; type.hidden = FIELDS.every(id => field(id).value.trim()); }
 });
-form.addEventListener('reset', () => { mine = {}; myNote = ''; });
+form.addEventListener('reset', () => { mine = {}; myNote = ''; sides = []; });
 })(typeof window !== 'undefined' ? window : globalThis);
