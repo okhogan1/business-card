@@ -14,4 +14,4 @@ Each folder holds `index.html` (the page), the agent's photo, `logo.png`, and a 
 
 ## Scanning a business card into the form
 
-`scan/scan.js` adds the "Have a Card? Take a Picture" and "No Card? Enter Your Info" buttons to every agent's `share.html`. It reads the QR code and the printed words on the phone itself, fills in the form, and sends nothing until the person presses Send. The photo is not uploaded or saved. The reading software is in `scan/vendor/`. Tests: `node --test tests/*.test.js`.
+`scan/scan.js` adds the "Have a Card? Take a Picture" and "No Card? Enter Your Info" buttons to an agent's `share.html`. It is on `ok-hogan/` only while it is being tried out; to turn it on for another agent, add `<script src="../scan/scan.js"></script>` just before `</body>` in their `share.html`. It reads the QR code and the printed words on the phone itself, fills in the form, and sends nothing until the person presses Send. The photo is not uploaded or saved. The reading software is in `scan/vendor/`. Tests: `node --test tests/*.test.js`.
