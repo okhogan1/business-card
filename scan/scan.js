@@ -58,6 +58,9 @@ function findPhone(lines) {
 function cleanName(s) {
   s = s.replace(/[|_~*•·<>=“”"{}\[\]\\]/g, ' ').replace(/\s+/g, ' ').trim();
   s = s.replace(/\s*,\s*(realtor|broker|cpa|esq|md|dds|phd|jd|mba|gri|abr|crs|rn|pe|aia)\b.*$/i, '');
+  // "Jane Sample, CCIM": what follows the comma is letters or a title, unless it's a state ("Morehead City, NC").
+  const part = s.match(/^(\S+ .*?)\s*,\s*(.*)$/);
+  if (part) s = /^(A[KLRZ]|C[AOT]|DE|FL|GA|HI|I[ADLN]|K[SY]|LA|M[EINOST]|N[CDEHJMVY]|O[HKR]|RI|S[CD]|T[NX]|UT|V[AT]|W[AIVY]|north carolina|south carolina|virginia)\b/i.test(part[2]) ? '' : part[1];
   s = s.replace(/^[^A-Za-zÀ-ÿ]+|[^A-Za-zÀ-ÿ.]+$/g, '');
   if (s === s.toUpperCase() || s === s.toLowerCase()) {
     s = s.toLowerCase().replace(/(^|[\s.'’-])([a-zà-ÿ])/g, (m, a, b) => a + b.toUpperCase())
